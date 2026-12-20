@@ -1,0 +1,6 @@
+{
+  "name": "Chess",
+  "description": "Classic offline chess game with AI opponent, pass and play, move hints, clocks, game history, and board themes.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
