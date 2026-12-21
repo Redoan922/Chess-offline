@@ -31,6 +31,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -44,6 +47,7 @@ import com.example.ui.screens.HistoryScreen
 import com.example.ui.screens.PlayHubScreen
 import com.example.ui.screens.ReviewScreen
 import com.example.ui.screens.SettingsScreen
+import com.example.ui.screens.SplashScreen
 import com.example.ui.theme.ChessTheme
 
 class MainActivity : ComponentActivity() {
@@ -55,6 +59,7 @@ class MainActivity : ComponentActivity() {
     setContent {
       val settings by viewModel.settings.collectAsStateWithLifecycle()
       val haptics = LocalHapticFeedback.current
+      var showSplash by rememberSaveable { mutableStateOf(true) }
 
       LaunchedEffect(Unit) {
         viewModel.haptics.collect { cue ->
@@ -67,7 +72,17 @@ class MainActivity : ComponentActivity() {
       }
 
       ChessTheme(themeMode = settings.appTheme) {
-        ChessApp(viewModel = viewModel)
+        AnimatedContent(
+          targetState = showSplash,
+          transitionSpec = { fadeIn() togetherWith fadeOut() },
+          label = "root_splash_transition",
+        ) { showing ->
+          if (showing) {
+            SplashScreen(onFinished = { showSplash = false })
+          } else {
+            ChessApp(viewModel = viewModel)
+          }
+        }
       }
     }
   }

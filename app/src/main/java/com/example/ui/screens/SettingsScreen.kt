@@ -80,13 +80,13 @@ fun SettingsScreen(
                 .testTag("board_theme_${option.name.lowercase()}"),
             ) {
               Column(
-                modifier = Modifier.padding(10.dp),
+                modifier = Modifier.padding(vertical = 10.dp, horizontal = 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
               ) {
                 BoardThemeSwatch(
                   palette = option.palette,
-                  modifier = Modifier.size(56.dp),
+                  modifier = Modifier.size(46.dp),
                 )
                 Text(
                   text = option.displayName,

@@ -71,10 +71,18 @@ import com.example.data.ChessSettings
 import com.example.ui.components.ChessBoard
 import com.example.ui.components.ChessPieceIcon
 import com.example.ui.components.formatClockMillis
+import com.example.ui.theme.BoardThemeOption
 import com.example.ui.theme.DrawAmber
+import com.example.ui.theme.EmeraldDeep
+import com.example.ui.theme.EmeraldEdge
+import com.example.ui.theme.EmeraldGlow
 import com.example.ui.theme.LossRed
 import com.example.ui.theme.MonoFontFamily
 import com.example.ui.theme.WinGreen
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 
 @Composable
 fun ActiveGameScreen(
@@ -100,6 +108,10 @@ fun ActiveGameScreen(
   var showResignDialog by remember { mutableStateOf(false) }
 
   val palette = settings.boardTheme.palette
+  val isRoyal = settings.boardTheme == BoardThemeOption.ROYAL_EMERALD
+  val bgBase = if (isRoyal) EmeraldEdge else MaterialTheme.colorScheme.background
+  val headerContent = if (isRoyal) Color.White else MaterialTheme.colorScheme.onBackground
+  val headerSub = if (isRoyal) Color(0xFFB7D6D2) else MaterialTheme.colorScheme.onSurfaceVariant
   val material = remember(gameState.boardState) { gameState.boardState.computeMaterial() }
   val topColor = if (gameState.isFlipped) PieceColor.WHITE else PieceColor.BLACK
   val bottomColor = topColor.opposite
@@ -116,7 +128,22 @@ fun ActiveGameScreen(
   Column(
     modifier = Modifier
       .fillMaxSize()
-      .background(MaterialTheme.colorScheme.background)
+      .background(bgBase)
+      .then(
+        if (isRoyal) {
+          Modifier.drawBehind {
+            drawRect(
+              brush = Brush.radialGradient(
+                colors = listOf(EmeraldGlow.copy(alpha = 0.62f), EmeraldDeep.copy(alpha = 0.55f), EmeraldEdge),
+                center = Offset(size.width * 0.5f, size.height * 0.48f),
+                radius = size.maxDimension * 0.68f,
+              ),
+            )
+          }
+        } else {
+          Modifier
+        },
+      )
       .statusBarsPadding()
       .navigationBarsPadding(),
   ) {
@@ -135,7 +162,7 @@ fun ActiveGameScreen(
         Icon(
           imageVector = Icons.AutoMirrored.Filled.ArrowBack,
           contentDescription = stringResource(R.string.home),
-          tint = MaterialTheme.colorScheme.onBackground,
+          tint = headerContent,
         )
       }
 
@@ -150,7 +177,7 @@ fun ActiveGameScreen(
             stringResource(R.string.mode_pass_and_play)
           },
           style = MaterialTheme.typography.titleMedium,
-          color = MaterialTheme.colorScheme.onBackground,
+          color = headerContent,
           maxLines = 1,
           overflow = TextOverflow.Ellipsis,
         )
@@ -158,9 +185,9 @@ fun ActiveGameScreen(
           text = statusSubtitle(gameState),
           style = MaterialTheme.typography.bodySmall,
           color = when {
-            gameState.status != GameStatus.IN_PROGRESS -> MaterialTheme.colorScheme.primary
+            gameState.status != GameStatus.IN_PROGRESS -> if (isRoyal) Color(0xFFE7BA6B) else MaterialTheme.colorScheme.primary
             gameState.inCheckSquare.isValid -> LossRed
-            else -> MaterialTheme.colorScheme.onSurfaceVariant
+            else -> headerSub
           },
           maxLines = 1,
         )
@@ -168,7 +195,10 @@ fun ActiveGameScreen(
 
       if (gameState.status != GameStatus.IN_PROGRESS) {
         TextButton(onClick = onShowGameOver) {
-          Text("Result")
+          Text(
+            text = "Result",
+            color = if (isRoyal) Color(0xFFE7BA6B) else MaterialTheme.colorScheme.primary,
+          )
         }
       } else {
         Spacer(modifier = Modifier.width(48.dp))

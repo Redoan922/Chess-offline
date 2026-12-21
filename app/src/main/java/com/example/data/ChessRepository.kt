@@ -10,8 +10,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 data class ChessSettings(
-  val boardTheme: BoardThemeOption = BoardThemeOption.CLASSIC_WOOD,
-  val appTheme: AppThemeMode = AppThemeMode.SYSTEM,
+  val boardTheme: BoardThemeOption = BoardThemeOption.ROYAL_EMERALD,
+  val appTheme: AppThemeMode = AppThemeMode.DARK,
   val showLegalMoves: Boolean = true,
   val showCoordinates: Boolean = true,
   val highlightLastMove: Boolean = true,
@@ -48,13 +48,20 @@ class ChessRepository(
   }
 
   private fun loadSettings(): ChessSettings {
-    val boardName = prefs.getString("board_theme", BoardThemeOption.CLASSIC_WOOD.name)
-    val appName = prefs.getString("app_theme", AppThemeMode.SYSTEM.name)
+    val migratedRoyal = prefs.getBoolean("royal_theme_v2", false)
+    if (!migratedRoyal) {
+      prefs.edit()
+        .putString("board_theme", BoardThemeOption.ROYAL_EMERALD.name)
+        .putBoolean("royal_theme_v2", true)
+        .apply()
+    }
+    val boardName = prefs.getString("board_theme", BoardThemeOption.ROYAL_EMERALD.name)
+    val appName = prefs.getString("app_theme", AppThemeMode.DARK.name)
     return ChessSettings(
       boardTheme = BoardThemeOption.entries.firstOrNull { it.name == boardName }
-        ?: BoardThemeOption.CLASSIC_WOOD,
+        ?: BoardThemeOption.ROYAL_EMERALD,
       appTheme = AppThemeMode.entries.firstOrNull { it.name == appName }
-        ?: AppThemeMode.SYSTEM,
+        ?: AppThemeMode.DARK,
       showLegalMoves = prefs.getBoolean("show_legal_moves", true),
       showCoordinates = prefs.getBoolean("show_coordinates", true),
       highlightLastMove = prefs.getBoolean("highlight_last_move", true),

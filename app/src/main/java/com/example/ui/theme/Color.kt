@@ -58,8 +58,22 @@ data class BoardPalette(
 )
 
 enum class BoardThemeOption(val displayName: String, val palette: BoardPalette) {
+  ROYAL_EMERALD(
+    displayName = "Royal",
+    palette = BoardPalette(
+      lightSquare = Color(0xFFF3E2CC),
+      darkSquare = Color(0xFF231F1B),
+      lastMoveLight = Color(0xFFE3C66E),
+      lastMoveDark = Color(0xFF7B6328),
+      selectedSquare = Color(0xFF2E9C6F),
+      hintFrom = Color(0xFF4F9BE0),
+      hintTo = Color(0xFF2A72B5),
+      border = Color(0xFF5D2B10),
+      checkGlow = Color(0xFFE0392D),
+    ),
+  ),
   CLASSIC_WOOD(
-    displayName = "Classic Wood",
+    displayName = "Wood",
     palette = BoardPalette(
       lightSquare = Color(0xFFEEDCC2),
       darkSquare = Color(0xFFA06E46),
@@ -73,7 +87,7 @@ enum class BoardThemeOption(val displayName: String, val palette: BoardPalette) 
     ),
   ),
   TOURNAMENT_GREEN(
-    displayName = "Tournament",
+    displayName = "Green",
     palette = BoardPalette(
       lightSquare = Color(0xFFEEEED2),
       darkSquare = Color(0xFF769656),
@@ -87,7 +101,7 @@ enum class BoardThemeOption(val displayName: String, val palette: BoardPalette) 
     ),
   ),
   MIDNIGHT_SLATE(
-    displayName = "Midnight Slate",
+    displayName = "Slate",
     palette = BoardPalette(
       lightSquare = Color(0xFFDCE3EB),
       darkSquare = Color(0xFF5A6E82),
@@ -102,16 +116,21 @@ enum class BoardThemeOption(val displayName: String, val palette: BoardPalette) 
   ),
 }
 
-// Piece colors (high-contrast Staunton ivory & obsidian)
-val WhitePieceFill = Color(0xFFFAF5EA)
-val WhitePieceShade = Color(0xFFD9CCB4)
-val WhitePieceOutline = Color(0xFF2E2219)
+// Royal Emerald atmosphere colors (matching splash & game backdrop)
+val EmeraldEdge = Color(0xFF02141D)
+val EmeraldDeep = Color(0xFF032D31)
+val EmeraldGlow = Color(0xFF006B5E)
+
+// Piece colors — Glossy Champagne-Ivory & Brushed Gunmetal-Obsidian
+val WhitePieceFill = Color(0xFFFDF2DF)
+val WhitePieceShade = Color(0xFFC8A57E)
+val WhitePieceOutline = Color(0xFF4A2E14)
 val WhitePieceHighlight = Color(0xFFFFFFFF)
 
-val BlackPieceFill = Color(0xFF2A2420)
-val BlackPieceShade = Color(0xFF14110F)
-val BlackPieceOutline = Color(0xFFE5D7BE)
-val BlackPieceAccent = Color(0xFF63564B)
+val BlackPieceFill = Color(0xFF3B4046)
+val BlackPieceShade = Color(0xFF14161A)
+val BlackPieceOutline = Color(0xFF9BA3AC)
+val BlackPieceAccent = Color(0xFF7A838C)
 
 // Result semantic colors
 val WinGreen = Color(0xFF4E8C57)
