@@ -58,4 +58,6 @@
     <string name="delete_game_body">This match will be permanently removed from your device.</string>
     <string name="review_title">Game Review</string>
     <string name="starting_position">Starting Position</string>
+    <string name="created_by_royal_games">Game created by Royal Games</string>
+    <string name="studio_footer_subtitle">Royal Games · Chess Arena</string>
 </resources>

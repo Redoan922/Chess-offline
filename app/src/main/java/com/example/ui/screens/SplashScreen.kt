@@ -42,8 +42,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -169,6 +172,7 @@ private fun RoyalGamesLogoStage() {
         ),
     )
 
+    // Royal Games crest sized cleanly over seamless full-bleed black backdrop
     Image(
       painter = painterResource(id = R.drawable.img_royal_games_logo),
       contentDescription = "Royal Games Logo",
@@ -176,6 +180,13 @@ private fun RoyalGamesLogoStage() {
       modifier = Modifier
         .fillMaxWidth(0.76f)
         .scale(scale.value)
+        .alpha(alpha.value),
+    )
+
+    // Full-screen diagonal golden shimmer sweep (no rectangular black sidebars)
+    Box(
+      modifier = Modifier
+        .fillMaxSize()
         .alpha(alpha.value)
         .drawWithContent {
           drawContent()
@@ -184,11 +195,11 @@ private fun RoyalGamesLogoStage() {
             brush = Brush.linearGradient(
               colors = listOf(
                 Color.Transparent,
-                GoldBright.copy(alpha = 0.28f),
+                GoldBright.copy(alpha = 0.22f),
                 Color.Transparent,
               ),
-              start = Offset(x - size.width * 0.22f, 0f),
-              end = Offset(x + size.width * 0.22f, size.height),
+              start = Offset(x - size.width * 0.24f, 0f),
+              end = Offset(x + size.width * 0.24f, size.height),
             ),
           )
         },
@@ -230,24 +241,22 @@ private fun EmeraldLoadingStage(
         ),
       ),
   ) {
-    // Breathing emerald spotlight
-    Box(
-      modifier = Modifier
-        .fillMaxSize()
-        .background(
-          brush = Brush.radialGradient(
-            colors = listOf(
-              EmeraldGlow.copy(alpha = glowAlpha),
-              EmeraldDeep.copy(alpha = 0.30f),
-              Color.Transparent,
-            ),
-            center = Offset(540f, 1020f),
-            radius = 920f,
+    // Breathing emerald spotlight sized to screen bounds
+    androidx.compose.foundation.Canvas(modifier = Modifier.fillMaxSize()) {
+      drawRect(
+        brush = Brush.radialGradient(
+          colors = listOf(
+            EmeraldGlow.copy(alpha = glowAlpha),
+            EmeraldDeep.copy(alpha = 0.30f),
+            Color.Transparent,
           ),
+          center = Offset(size.width * 0.5f, size.height * 0.46f),
+          radius = size.maxDimension * 0.55f,
         ),
-    )
+      )
+    }
 
-    // Hero King & Queen artwork seamlessly blended at bottom
+    // Hero King & Queen artwork with true alpha feather below piece bases so no seam appears
     Image(
       painter = painterResource(id = R.drawable.img_loading_hero),
       contentDescription = "King and Queen pieces",
@@ -255,21 +264,21 @@ private fun EmeraldLoadingStage(
       alignment = Alignment.TopCenter,
       modifier = Modifier
         .fillMaxWidth()
-        .fillMaxHeight(0.69f)
+        .fillMaxHeight(0.78f)
         .align(Alignment.TopCenter)
+        .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
         .drawWithContent {
           drawContent()
           drawRect(
             brush = Brush.verticalGradient(
-              colors = listOf(
-                Color.Transparent,
-                Color.Transparent,
-                EmeraldDeep.copy(alpha = 0.72f),
-                EmeraldEdge,
+              colorStops = arrayOf(
+                0.0f to Color.Black,
+                0.80f to Color.Black,
+                0.91f to Color.Black.copy(alpha = 0.42f),
+                1.0f to Color.Transparent,
               ),
-              startY = size.height * 0.66f,
-              endY = size.height,
             ),
+            blendMode = BlendMode.DstIn,
           )
         },
     )

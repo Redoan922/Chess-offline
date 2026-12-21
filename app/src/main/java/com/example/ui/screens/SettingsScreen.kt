@@ -26,11 +26,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.chess.Piece
+import com.example.chess.PieceColor
+import com.example.chess.PieceType
 import com.example.data.ChessSettings
 import com.example.ui.components.BoardThemeSwatch
+import com.example.ui.components.ChessPieceIcon
 import com.example.ui.components.RoyalEmeraldBackdrop
 import com.example.ui.theme.AppThemeMode
 import com.example.ui.theme.BoardThemeOption
@@ -204,6 +210,43 @@ fun SettingsScreen(
               onCheckedChange = { v -> onUpdateSettings { it.copy(hapticsEnabled = v) } },
             )
           }
+        }
+      }
+
+      // Royal Games Credit
+      Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier
+          .fillMaxWidth()
+          .testTag("royal_games_credit"),
+      ) {
+        Column(
+          modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 16.dp),
+          horizontalAlignment = Alignment.CenterHorizontally,
+          verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+          ChessPieceIcon(
+            piece = Piece(PieceType.KING, PieceColor.WHITE),
+            size = 28.dp,
+          )
+          Text(
+            text = stringResource(R.string.created_by_royal_games),
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.primary,
+            fontWeight = FontWeight.SemiBold,
+            textAlign = TextAlign.Center,
+          )
+          Text(
+            text = stringResource(R.string.studio_footer_subtitle).uppercase(),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            letterSpacing = 1.2.sp,
+            textAlign = TextAlign.Center,
+          )
         }
       }
 
