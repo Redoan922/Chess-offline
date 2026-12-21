@@ -196,8 +196,11 @@ fun OnlineAuthScreen(
                   errorText = msg
                 },
                 scope = scope,
-                onAuthCancelled = {
+                onAuthCancelled = { reason ->
                   isLoading = false
+                  if (!reason.isNullOrBlank()) {
+                    errorText = "Sign-in cancelled: $reason"
+                  }
                 },
               )
             },

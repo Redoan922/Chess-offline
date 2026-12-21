@@ -103,7 +103,7 @@ fun onGoogleSignInClicked(
   onAuthSuccess: () -> Unit,
   onAuthError: (String) -> Unit,
   scope: CoroutineScope,
-  onAuthCancelled: () -> Unit = {},
+  onAuthCancelled: (String?) -> Unit = {},
 ) {
   val activity = context.findActivity() ?: run {
     onAuthError("Unable to launch Google Sign-In right now.")
@@ -132,7 +132,7 @@ fun onGoogleSignInClicked(
       }
     } catch (e: GetCredentialCancellationException) {
       Log.w("Auth", "Google Sign-In flow cancelled or dismissed: ${e.message}", e)
-      onAuthCancelled()
+      onAuthCancelled(e.message)
     } catch (e: CancellationException) {
       throw e
     } catch (e: Exception) {
