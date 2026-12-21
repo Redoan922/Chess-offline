@@ -56,11 +56,25 @@ jobs:
               -dname "CN=Android Debug,O=Android,C=US"
           fi
 
+      - name: Check Google Services config
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+            echo "Restored app/google-services.json from GitHub Secret."
+          elif [ -f app/google-services.json ]; then
+            echo "Found app/google-services.json in repository."
+          else
+            echo "::error::app/google-services.json is missing from this GitHub repository! Add it to app/google-services.json or set the GOOGLE_SERVICES_JSON GitHub Secret so Google Sign-In and default_web_client_id can build."
+            exit 1
+          fi
+
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
       - name: Build Debug APK
-        run: ./gradlew :app:assembleDebug --no-daemon
+        run: ./gradlew :app:processDebugGoogleServices --rerun :app:assembleDebug --no-daemon
 
       - name: Rename APK for download
         run: cp app/build/outputs/apk/debug/app-debug.apk Chess-Offline.apk
