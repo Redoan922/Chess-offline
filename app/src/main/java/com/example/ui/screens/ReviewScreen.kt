@@ -48,6 +48,9 @@ import com.example.chess.GameEndReason
 import com.example.chess.GameStatus
 import com.example.data.ChessSettings
 import com.example.ui.components.ChessBoard
+import com.example.ui.components.RoyalEmeraldBackdrop
+import com.example.ui.theme.GoldBright
+import androidx.compose.ui.graphics.Color
 
 @Composable
 fun ReviewScreen(
@@ -82,49 +85,51 @@ fun ReviewScreen(
     "$winner · ${rs.label}"
   } else ""
 
-  Column(
-    modifier = Modifier
-      .fillMaxSize()
-      .background(MaterialTheme.colorScheme.background)
-      .statusBarsPadding()
-      .navigationBarsPadding(),
-    horizontalAlignment = Alignment.CenterHorizontally,
-  ) {
-    // Top Bar
-    Row(
+  RoyalEmeraldBackdrop(showParticles = false, spotlightYFraction = 0.48f) {
+    Column(
       modifier = Modifier
-        .fillMaxWidth()
-        .padding(horizontal = 8.dp, vertical = 4.dp),
-      verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.SpaceBetween,
+        .fillMaxSize()
+        .statusBarsPadding()
+        .navigationBarsPadding(),
+      horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-      IconButton(onClick = onBack) {
-        Icon(
-          imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-          contentDescription = stringResource(R.string.history_title),
-        )
-      }
-      Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-          text = stringResource(R.string.review_title),
-          style = MaterialTheme.typography.titleMedium,
-          color = MaterialTheme.colorScheme.onBackground,
-        )
-        if (outcomeText.isNotEmpty()) {
+      // Top Bar
+      Row(
+        modifier = Modifier
+          .fillMaxWidth()
+          .padding(horizontal = 8.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+      ) {
+        IconButton(onClick = onBack) {
+          Icon(
+            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+            contentDescription = stringResource(R.string.history_title),
+            tint = GoldBright,
+          )
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
           Text(
-            text = outcomeText,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            text = stringResource(R.string.review_title),
+            style = MaterialTheme.typography.titleMedium,
+            color = Color.White,
+          )
+          if (outcomeText.isNotEmpty()) {
+            Text(
+              text = outcomeText,
+              style = MaterialTheme.typography.bodySmall,
+              color = Color(0xFFA7C9C6),
+            )
+          }
+        }
+        IconButton(onClick = onFlip) {
+          Icon(
+            imageVector = Icons.Filled.SwapVert,
+            contentDescription = stringResource(R.string.flip),
+            tint = GoldBright,
           )
         }
       }
-      IconButton(onClick = onFlip) {
-        Icon(
-          imageVector = Icons.Filled.SwapVert,
-          contentDescription = stringResource(R.string.flip),
-        )
-      }
-    }
 
     Column(
       modifier = Modifier
@@ -284,5 +289,6 @@ fun ReviewScreen(
         }
       }
     }
+  }
   }
 }

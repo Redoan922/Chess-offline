@@ -49,8 +49,10 @@ import com.example.chess.GameStatus
 import com.example.chess.PieceColor
 import com.example.data.SavedGameEntity
 import com.example.ui.components.MiniChessBoardPreview
+import com.example.ui.components.RoyalEmeraldBackdrop
 import com.example.ui.theme.BoardPalette
 import com.example.ui.theme.DrawAmber
+import com.example.ui.theme.GoldBright
 import com.example.ui.theme.LossRed
 import com.example.ui.theme.WinGreen
 import java.text.DateFormat
@@ -99,23 +101,24 @@ fun HistoryScreen(
     }
   }
 
-  Box(
-    modifier = modifier.fillMaxSize(),
-    contentAlignment = Alignment.TopCenter,
-  ) {
-    Column(
-      modifier = Modifier
-        .fillMaxWidth()
-        .widthIn(max = 600.dp)
-        .fillMaxSize()
-        .padding(horizontal = 20.dp, vertical = 16.dp),
-      verticalArrangement = Arrangement.spacedBy(16.dp),
+  RoyalEmeraldBackdrop(modifier = modifier, showParticles = false, spotlightYFraction = 0.28f) {
+    Box(
+      modifier = Modifier.fillMaxSize(),
+      contentAlignment = Alignment.TopCenter,
     ) {
-      Text(
-        text = stringResource(R.string.history_title),
-        style = MaterialTheme.typography.displaySmall,
-        color = MaterialTheme.colorScheme.onBackground,
-      )
+      Column(
+        modifier = Modifier
+          .fillMaxWidth()
+          .widthIn(max = 600.dp)
+          .fillMaxSize()
+          .padding(horizontal = 20.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+      ) {
+        Text(
+          text = stringResource(R.string.history_title),
+          style = MaterialTheme.typography.displaySmall,
+          color = GoldBright,
+        )
 
       // Stats Row
       Row(
@@ -204,6 +207,7 @@ fun HistoryScreen(
         }
       }
     }
+  }
   }
 
   pendingDelete?.let { target ->

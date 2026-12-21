@@ -1,0 +1,132 @@
+{
+  "entities": {
+    "OnlineMatch": {
+      "title": "Online Chess Match",
+      "description": "A real-time multiplayer chess match room synchronized via Firestore.",
+      "type": "object",
+      "properties": {
+        "hostId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the player who created the room."
+        },
+        "hostName": {
+          "type": "string",
+          "description": "Display name of the host player (no email/PII)."
+        },
+        "guestId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the joining player."
+        },
+        "guestName": {
+          "type": "string",
+          "description": "Display name of the joining player (no email/PII)."
+        },
+        "whitePlayerId": {
+          "type": "string",
+          "description": "Firebase Auth UID assigned to play White."
+        },
+        "blackPlayerId": {
+          "type": "string",
+          "description": "Firebase Auth UID assigned to play Black."
+        },
+        "hostSide": {
+          "type": "string",
+          "enum": ["WHITE", "BLACK"],
+          "description": "Side chosen by the room host."
+        },
+        "timeControl": {
+          "type": "string",
+          "enum": ["UNLIMITED", "BLITZ_3_2", "BLITZ_5_0", "RAPID_10_0", "RAPID_15_10", "CLASSICAL_30_0"],
+          "description": "Selected clock time control for the match."
+        },
+        "publicRoom": {
+          "type": "boolean",
+          "description": "Whether the waiting room is listed in the public lobby."
+        },
+        "participantIds": {
+          "type": "array",
+          "description": "Bounded list (max 2) of player UIDs participating in the match."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["WAITING", "ACTIVE", "WHITE_WINS", "BLACK_WINS", "DRAW", "CANCELLED"],
+          "description": "Current lifecycle status of the online match."
+        },
+        "endReason": {
+          "type": "string",
+          "enum": ["NONE", "CHECKMATE", "STALEMATE", "INSUFFICIENT_MATERIAL", "FIFTY_MOVE_RULE", "THREEFOLD_REPETITION", "TIMEOUT", "RESIGNATION", "AGREED_DRAW"],
+          "description": "Reason the match ended, or NONE while ongoing."
+        },
+        "fen": {
+          "type": "string",
+          "description": "Current board position in FEN notation."
+        },
+        "movesUci": {
+          "type": "string",
+          "description": "Space-separated move history in UCI notation."
+        },
+        "lastMoveUci": {
+          "type": "string",
+          "description": "Most recent move in UCI notation."
+        },
+        "turn": {
+          "type": "string",
+          "enum": ["WHITE", "BLACK"],
+          "description": "Color whose turn it is to move."
+        },
+        "moveCount": {
+          "type": "integer",
+          "description": "Total number of plies played so far."
+        },
+        "whiteTimeMillis": {
+          "type": "integer",
+          "description": "Remaining clock time for White in milliseconds."
+        },
+        "blackTimeMillis": {
+          "type": "integer",
+          "description": "Remaining clock time for Black in milliseconds."
+        },
+        "drawOfferBy": {
+          "type": "string",
+          "description": "UID of the player currently offering a draw, or empty string when no offer is pending."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the room was created (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest update or move (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "hostId",
+        "hostName",
+        "hostSide",
+        "timeControl",
+        "publicRoom",
+        "participantIds",
+        "status",
+        "endReason",
+        "fen",
+        "movesUci",
+        "lastMoveUci",
+        "turn",
+        "moveCount",
+        "whiteTimeMillis",
+        "blackTimeMillis",
+        "drawOfferBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/online_matches/{roomCode}": {
+      "schema": { "$ref": "#/entities/OnlineMatch" },
+      "description": "Real-time multiplayer chess rooms addressed by a 6-character uppercase room code."
+    }
+  }
+}

@@ -31,8 +31,10 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.ChessSettings
 import com.example.ui.components.BoardThemeSwatch
+import com.example.ui.components.RoyalEmeraldBackdrop
 import com.example.ui.theme.AppThemeMode
 import com.example.ui.theme.BoardThemeOption
+import com.example.ui.theme.GoldBright
 
 @Composable
 fun SettingsScreen(
@@ -40,23 +42,24 @@ fun SettingsScreen(
   onUpdateSettings: ((ChessSettings) -> ChessSettings) -> Unit,
   modifier: Modifier = Modifier,
 ) {
-  Box(
-    modifier = modifier.fillMaxSize(),
-    contentAlignment = Alignment.TopCenter,
-  ) {
-    Column(
-      modifier = Modifier
-        .fillMaxWidth()
-        .widthIn(max = 600.dp)
-        .verticalScroll(rememberScrollState())
-        .padding(horizontal = 20.dp, vertical = 16.dp),
-      verticalArrangement = Arrangement.spacedBy(22.dp),
+  RoyalEmeraldBackdrop(modifier = modifier, showParticles = false, spotlightYFraction = 0.28f) {
+    Box(
+      modifier = Modifier.fillMaxSize(),
+      contentAlignment = Alignment.TopCenter,
     ) {
-      Text(
-        text = stringResource(R.string.settings_title),
-        style = MaterialTheme.typography.displaySmall,
-        color = MaterialTheme.colorScheme.onBackground,
-      )
+      Column(
+        modifier = Modifier
+          .fillMaxWidth()
+          .widthIn(max = 600.dp)
+          .verticalScroll(rememberScrollState())
+          .padding(horizontal = 20.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(22.dp),
+      ) {
+        Text(
+          text = stringResource(R.string.settings_title),
+          style = MaterialTheme.typography.displaySmall,
+          color = GoldBright,
+        )
 
       // Board Theme
       Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -206,6 +209,7 @@ fun SettingsScreen(
 
       Spacer(modifier = Modifier.height(12.dp))
     }
+  }
   }
 }
 

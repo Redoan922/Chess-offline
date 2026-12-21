@@ -17,9 +17,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
@@ -32,6 +34,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -44,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.ui.screens.ActiveGameScreen
 import com.example.ui.screens.HistoryScreen
+import com.example.ui.screens.OnlineEntryPoint
 import com.example.ui.screens.PlayHubScreen
 import com.example.ui.screens.ReviewScreen
 import com.example.ui.screens.SettingsScreen
@@ -108,7 +112,12 @@ private fun ChessApp(viewModel: ChessViewModel) {
   val gameState by viewModel.gameState.collectAsStateWithLifecycle()
   val reviewState by viewModel.reviewState.collectAsStateWithLifecycle()
 
-  val isTopLevel = screen == AppScreen.PlayHub || screen == AppScreen.History || screen == AppScreen.Settings
+  var inOnlineMatch by remember { mutableStateOf(false) }
+
+  val isTopLevel = screen == AppScreen.PlayHub ||
+    screen == AppScreen.Online ||
+    screen == AppScreen.History ||
+    screen == AppScreen.Settings
 
   if (!isTopLevel) {
     AnimatedContent(
@@ -148,159 +157,232 @@ private fun ChessApp(viewModel: ChessViewModel) {
     return
   }
 
-  BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-    val useRail = maxWidth >= 680.dp
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+          val useRail = maxWidth >= 680.dp
 
-    if (useRail) {
-      Scaffold { innerPadding ->
-        Row(
-          modifier = Modifier
-            .fillMaxSize()
-            .padding(innerPadding),
-        ) {
-          NavigationRail(modifier = Modifier.fillMaxHeight()) {
-            NavigationRailItem(
-              selected = screen == AppScreen.PlayHub,
-              onClick = { viewModel.navigateTo(AppScreen.PlayHub) },
-              icon = {
-                Icon(
-                  imageVector = if (screen == AppScreen.PlayHub) Icons.Filled.PlayArrow else Icons.Outlined.PlayArrow,
-                  contentDescription = stringResource(R.string.nav_play),
-                )
+          if (useRail) {
+            Scaffold(containerColor = com.example.ui.theme.EmeraldEdge) { innerPadding ->
+              Row(
+                modifier = Modifier
+                  .fillMaxSize()
+                  .padding(innerPadding),
+              ) {
+                NavigationRail(
+                  containerColor = androidx.compose.ui.graphics.Color(0xFF031B22),
+                  modifier = Modifier.fillMaxHeight(),
+                ) {
+                  NavigationRailItem(
+                    selected = screen == AppScreen.PlayHub,
+                    onClick = { viewModel.navigateTo(AppScreen.PlayHub) },
+                    icon = {
+                      Icon(
+                        imageVector = if (screen == AppScreen.PlayHub) Icons.Filled.PlayArrow else Icons.Outlined.PlayArrow,
+                        contentDescription = stringResource(R.string.nav_play),
+                      )
+                    },
+                    label = { Text(stringResource(R.string.nav_play)) },
+                    modifier = Modifier.testTag("nav_play"),
+                  )
+                  NavigationRailItem(
+                    selected = screen == AppScreen.Online,
+                    onClick = { viewModel.navigateTo(AppScreen.Online) },
+                    icon = {
+                      Icon(
+                        imageVector = if (screen == AppScreen.Online) Icons.Filled.Public else Icons.Outlined.Public,
+                        contentDescription = stringResource(R.string.nav_online),
+                      )
+                    },
+                    label = { Text(stringResource(R.string.nav_online)) },
+                    modifier = Modifier.testTag("nav_online"),
+                  )
+                  NavigationRailItem(
+                    selected = screen == AppScreen.History,
+                    onClick = { viewModel.navigateTo(AppScreen.History) },
+                    icon = {
+                      Icon(
+                        imageVector = if (screen == AppScreen.History) Icons.Filled.History else Icons.Outlined.History,
+                        contentDescription = stringResource(R.string.nav_history),
+                      )
+                    },
+                    label = { Text(stringResource(R.string.nav_history)) },
+                    modifier = Modifier.testTag("nav_history"),
+                  )
+                  NavigationRailItem(
+                    selected = screen == AppScreen.Settings,
+                    onClick = { viewModel.navigateTo(AppScreen.Settings) },
+                    icon = {
+                      Icon(
+                        imageVector = if (screen == AppScreen.Settings) Icons.Filled.Settings else Icons.Outlined.Settings,
+                        contentDescription = stringResource(R.string.nav_settings),
+                      )
+                    },
+                    label = { Text(stringResource(R.string.nav_settings)) },
+                    modifier = Modifier.testTag("nav_settings"),
+                  )
+                }
+                Box(modifier = Modifier.weight(1f)) {
+                  TopLevelContent(
+                    screen = screen,
+                    setupConfig = setupConfig,
+                    activeSaved = activeSaved,
+                    completedGames = completedGames,
+                    settings = settings,
+                    viewModel = viewModel,
+                    onInOnlineMatchChanged = { inOnlineMatch = it },
+                  )
+                }
+              }
+            }
+          } else {
+            Scaffold(
+              containerColor = com.example.ui.theme.EmeraldEdge,
+              bottomBar = {
+                if (!inOnlineMatch || screen != AppScreen.Online) {
+                  NavigationBar(
+                    containerColor = androidx.compose.ui.graphics.Color(0xFF031B22),
+                    tonalElevation = 0.dp,
+                  ) {
+                    NavigationBarItem(
+                      selected = screen == AppScreen.PlayHub,
+                      onClick = { viewModel.navigateTo(AppScreen.PlayHub) },
+                      icon = {
+                        Icon(
+                          imageVector = if (screen == AppScreen.PlayHub) Icons.Filled.PlayArrow else Icons.Outlined.PlayArrow,
+                          contentDescription = stringResource(R.string.nav_play),
+                        )
+                      },
+                      label = { Text(stringResource(R.string.nav_play)) },
+                      colors = androidx.compose.material3.NavigationBarItemDefaults.colors(
+                        selectedIconColor = com.example.ui.theme.GoldBright,
+                        selectedTextColor = com.example.ui.theme.GoldBright,
+                        indicatorColor = androidx.compose.ui.graphics.Color(0xFF3E2C0E),
+                        unselectedIconColor = androidx.compose.ui.graphics.Color(0xFF7CA5A2),
+                        unselectedTextColor = androidx.compose.ui.graphics.Color(0xFF7CA5A2),
+                      ),
+                      modifier = Modifier.testTag("nav_play"),
+                    )
+                    NavigationBarItem(
+                      selected = screen == AppScreen.Online,
+                      onClick = { viewModel.navigateTo(AppScreen.Online) },
+                      icon = {
+                        Icon(
+                          imageVector = if (screen == AppScreen.Online) Icons.Filled.Public else Icons.Outlined.Public,
+                          contentDescription = stringResource(R.string.nav_online),
+                        )
+                      },
+                      label = { Text(stringResource(R.string.nav_online)) },
+                      colors = androidx.compose.material3.NavigationBarItemDefaults.colors(
+                        selectedIconColor = com.example.ui.theme.GoldBright,
+                        selectedTextColor = com.example.ui.theme.GoldBright,
+                        indicatorColor = androidx.compose.ui.graphics.Color(0xFF3E2C0E),
+                        unselectedIconColor = androidx.compose.ui.graphics.Color(0xFF7CA5A2),
+                        unselectedTextColor = androidx.compose.ui.graphics.Color(0xFF7CA5A2),
+                      ),
+                      modifier = Modifier.testTag("nav_online"),
+                    )
+                  NavigationBarItem(
+                    selected = screen == AppScreen.History,
+                    onClick = { viewModel.navigateTo(AppScreen.History) },
+                    icon = {
+                      Icon(
+                        imageVector = if (screen == AppScreen.History) Icons.Filled.History else Icons.Outlined.History,
+                        contentDescription = stringResource(R.string.nav_history),
+                      )
+                    },
+                    label = { Text(stringResource(R.string.nav_history)) },
+                    colors = androidx.compose.material3.NavigationBarItemDefaults.colors(
+                      selectedIconColor = com.example.ui.theme.GoldBright,
+                      selectedTextColor = com.example.ui.theme.GoldBright,
+                      indicatorColor = androidx.compose.ui.graphics.Color(0xFF3E2C0E),
+                      unselectedIconColor = androidx.compose.ui.graphics.Color(0xFF7CA5A2),
+                      unselectedTextColor = androidx.compose.ui.graphics.Color(0xFF7CA5A2),
+                    ),
+                    modifier = Modifier.testTag("nav_history"),
+                  )
+                  NavigationBarItem(
+                    selected = screen == AppScreen.Settings,
+                    onClick = { viewModel.navigateTo(AppScreen.Settings) },
+                    icon = {
+                      Icon(
+                        imageVector = if (screen == AppScreen.Settings) Icons.Filled.Settings else Icons.Outlined.Settings,
+                        contentDescription = stringResource(R.string.nav_settings),
+                      )
+                    },
+                    label = { Text(stringResource(R.string.nav_settings)) },
+                    colors = androidx.compose.material3.NavigationBarItemDefaults.colors(
+                      selectedIconColor = com.example.ui.theme.GoldBright,
+                      selectedTextColor = com.example.ui.theme.GoldBright,
+                      indicatorColor = androidx.compose.ui.graphics.Color(0xFF3E2C0E),
+                      unselectedIconColor = androidx.compose.ui.graphics.Color(0xFF7CA5A2),
+                      unselectedTextColor = androidx.compose.ui.graphics.Color(0xFF7CA5A2),
+                    ),
+                    modifier = Modifier.testTag("nav_settings"),
+                  )
+                }
+                }
               },
-              label = { Text(stringResource(R.string.nav_play)) },
-              modifier = Modifier.testTag("nav_play"),
-            )
-            NavigationRailItem(
-              selected = screen == AppScreen.History,
-              onClick = { viewModel.navigateTo(AppScreen.History) },
-              icon = {
-                Icon(
-                  imageVector = if (screen == AppScreen.History) Icons.Filled.History else Icons.Outlined.History,
-                  contentDescription = stringResource(R.string.nav_history),
-                )
-              },
-              label = { Text(stringResource(R.string.nav_history)) },
-              modifier = Modifier.testTag("nav_history"),
-            )
-            NavigationRailItem(
-              selected = screen == AppScreen.Settings,
-              onClick = { viewModel.navigateTo(AppScreen.Settings) },
-              icon = {
-                Icon(
-                  imageVector = if (screen == AppScreen.Settings) Icons.Filled.Settings else Icons.Outlined.Settings,
-                  contentDescription = stringResource(R.string.nav_settings),
-                )
-              },
-              label = { Text(stringResource(R.string.nav_settings)) },
-              modifier = Modifier.testTag("nav_settings"),
-            )
-          }
-          Box(modifier = Modifier.weight(1f)) {
-            TopLevelContent(
-              screen = screen,
-              setupConfig = setupConfig,
-              activeSaved = activeSaved,
-              completedGames = completedGames,
-              settings = settings,
-              viewModel = viewModel,
-            )
+            ) { innerPadding ->
+              TopLevelContent(
+                screen = screen,
+                setupConfig = setupConfig,
+                activeSaved = activeSaved,
+                completedGames = completedGames,
+                settings = settings,
+                viewModel = viewModel,
+                onInOnlineMatchChanged = { inOnlineMatch = it },
+                modifier = if (inOnlineMatch && screen == AppScreen.Online) Modifier else Modifier.padding(innerPadding),
+              )
+            }
           }
         }
       }
-    } else {
-      Scaffold(
-        bottomBar = {
-          NavigationBar {
-            NavigationBarItem(
-              selected = screen == AppScreen.PlayHub,
-              onClick = { viewModel.navigateTo(AppScreen.PlayHub) },
-              icon = {
-                Icon(
-                  imageVector = if (screen == AppScreen.PlayHub) Icons.Filled.PlayArrow else Icons.Outlined.PlayArrow,
-                  contentDescription = stringResource(R.string.nav_play),
-                )
-              },
-              label = { Text(stringResource(R.string.nav_play)) },
-              modifier = Modifier.testTag("nav_play"),
-            )
-            NavigationBarItem(
-              selected = screen == AppScreen.History,
-              onClick = { viewModel.navigateTo(AppScreen.History) },
-              icon = {
-                Icon(
-                  imageVector = if (screen == AppScreen.History) Icons.Filled.History else Icons.Outlined.History,
-                  contentDescription = stringResource(R.string.nav_history),
-                )
-              },
-              label = { Text(stringResource(R.string.nav_history)) },
-              modifier = Modifier.testTag("nav_history"),
-            )
-            NavigationBarItem(
-              selected = screen == AppScreen.Settings,
-              onClick = { viewModel.navigateTo(AppScreen.Settings) },
-              icon = {
-                Icon(
-                  imageVector = if (screen == AppScreen.Settings) Icons.Filled.Settings else Icons.Outlined.Settings,
-                  contentDescription = stringResource(R.string.nav_settings),
-                )
-              },
-              label = { Text(stringResource(R.string.nav_settings)) },
-              modifier = Modifier.testTag("nav_settings"),
-            )
-          }
-        },
-      ) { innerPadding ->
-        TopLevelContent(
-          screen = screen,
-          setupConfig = setupConfig,
-          activeSaved = activeSaved,
-          completedGames = completedGames,
-          settings = settings,
-          viewModel = viewModel,
-          modifier = Modifier.padding(innerPadding),
-        )
-      }
-    }
-  }
-}
 
-@Composable
-private fun TopLevelContent(
-  screen: AppScreen,
-  setupConfig: SetupConfig,
-  activeSaved: com.example.data.SavedGameEntity?,
-  completedGames: List<com.example.data.SavedGameEntity>,
-  settings: com.example.data.ChessSettings,
-  viewModel: ChessViewModel,
-  modifier: Modifier = Modifier,
-) {
-  AnimatedContent(
-    targetState = screen,
-    transitionSpec = { fadeIn() togetherWith fadeOut() },
-    label = "top_level_transition",
-    modifier = modifier.fillMaxSize(),
-  ) { target ->
-    when (target) {
-      AppScreen.PlayHub -> PlayHubScreen(
-        setupConfig = setupConfig,
-        activeSavedGame = activeSaved,
-        boardPalette = settings.boardTheme.palette,
-        onUpdateSetup = { viewModel.updateSetup(it) },
-        onStartGame = { viewModel.startNewGame() },
-        onResumeGame = { viewModel.resumeActiveGame() },
-      )
-      AppScreen.History -> HistoryScreen(
-        games = completedGames,
-        boardPalette = settings.boardTheme.palette,
-        onOpenReview = { viewModel.openGameReview(it) },
-        onDeleteGame = { viewModel.deleteHistoryGame(it) },
-      )
-      AppScreen.Settings -> SettingsScreen(
-        settings = settings,
-        onUpdateSettings = { viewModel.updateSettings(it) },
-      )
-      else -> Unit
-    }
-  }
-}
+      @Composable
+      private fun TopLevelContent(
+        screen: AppScreen,
+        setupConfig: SetupConfig,
+        activeSaved: com.example.data.SavedGameEntity?,
+        completedGames: List<com.example.data.SavedGameEntity>,
+        settings: com.example.data.ChessSettings,
+        viewModel: ChessViewModel,
+        onInOnlineMatchChanged: (Boolean) -> Unit,
+        modifier: Modifier = Modifier,
+      ) {
+        val playerStats = androidx.compose.runtime.remember(completedGames) {
+          com.example.chess.PlayerRankCalculator.compute(completedGames)
+        }
+        AnimatedContent(
+          targetState = screen,
+          transitionSpec = { fadeIn() togetherWith fadeOut() },
+          label = "top_level_transition",
+          modifier = modifier.fillMaxSize(),
+        ) { target ->
+          when (target) {
+            AppScreen.PlayHub -> PlayHubScreen(
+              setupConfig = setupConfig,
+              activeSavedGame = activeSaved,
+              playerStats = playerStats,
+              boardPalette = settings.boardTheme.palette,
+              onUpdateSetup = { viewModel.updateSetup(it) },
+              onStartGame = { viewModel.startNewGame() },
+              onResumeGame = { viewModel.resumeActiveGame() },
+            )
+            AppScreen.Online -> OnlineEntryPoint(
+              settings = settings,
+              onPlayOffline = { viewModel.navigateTo(AppScreen.PlayHub) },
+              onInActiveMatchChanged = onInOnlineMatchChanged,
+            )
+            AppScreen.History -> HistoryScreen(
+              games = completedGames,
+              boardPalette = settings.boardTheme.palette,
+              onOpenReview = { viewModel.openGameReview(it) },
+              onDeleteGame = { viewModel.deleteHistoryGame(it) },
+            )
+            AppScreen.Settings -> SettingsScreen(
+              settings = settings,
+              onUpdateSettings = { viewModel.updateSettings(it) },
+            )
+            else -> Unit
+          }
+        }
+      }

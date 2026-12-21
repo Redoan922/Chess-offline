@@ -41,6 +41,7 @@ import kotlin.random.Random
 
 sealed interface AppScreen {
   data object PlayHub : AppScreen
+  data object Online : AppScreen
   data object ActiveGame : AppScreen
   data object History : AppScreen
   data class Review(val gameId: String) : AppScreen
@@ -176,6 +177,7 @@ class ChessViewModel(application: Application) : AndroidViewModel(application) {
     when (val current = _screen.value) {
       is AppScreen.Review -> navigateTo(AppScreen.History)
       AppScreen.ActiveGame,
+      AppScreen.Online,
       AppScreen.History,
       AppScreen.Settings,
       -> navigateTo(AppScreen.PlayHub)

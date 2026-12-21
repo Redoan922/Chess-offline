@@ -1,0 +1,193 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidRoomCode(code) {
+      return code is string && code.size() == 6 && code.matches('^[A-Z0-9]{6}$');
+    }
+
+    function isValidOnlineMatch(d) {
+      return d.hostId is string && d.hostId.size() >= 1 && d.hostId.size() <= 128 &&
+        d.hostName is string && d.hostName.size() >= 1 && d.hostName.size() <= 40 &&
+        (!('guestId' in d) || (d.guestId is string && d.guestId.size() >= 1 && d.guestId.size() <= 128)) &&
+        (!('guestName' in d) || (d.guestName is string && d.guestName.size() >= 1 && d.guestName.size() <= 40)) &&
+        (!('whitePlayerId' in d) || (d.whitePlayerId is string && d.whitePlayerId.size() >= 1 && d.whitePlayerId.size() <= 128)) &&
+        (!('blackPlayerId' in d) || (d.blackPlayerId is string && d.blackPlayerId.size() >= 1 && d.blackPlayerId.size() <= 128)) &&
+        d.hostSide in ['WHITE', 'BLACK'] &&
+        d.timeControl in ['UNLIMITED', 'BLITZ_3_2', 'BLITZ_5_0', 'RAPID_10_0', 'RAPID_15_10', 'CLASSICAL_30_0'] &&
+        d.publicRoom is bool &&
+        d.participantIds is list && d.participantIds.size() >= 1 && d.participantIds.size() <= 2 &&
+        d.participantIds[0] is string &&
+        (d.participantIds.size() < 2 || d.participantIds[1] is string) &&
+        d.status in ['WAITING', 'ACTIVE', 'WHITE_WINS', 'BLACK_WINS', 'DRAW', 'CANCELLED'] &&
+        d.endReason in [
+          'NONE', 'CHECKMATE', 'STALEMATE', 'INSUFFICIENT_MATERIAL',
+          'FIFTY_MOVE_RULE', 'THREEFOLD_REPETITION', 'TIMEOUT', 'RESIGNATION', 'AGREED_DRAW'
+        ] &&
+        d.fen is string && d.fen.size() >= 10 && d.fen.size() <= 120 &&
+        d.movesUci is string && d.movesUci.size() <= 4000 &&
+        d.lastMoveUci is string && d.lastMoveUci.size() <= 10 &&
+        d.turn in ['WHITE', 'BLACK'] &&
+        d.moveCount is int && d.moveCount >= 0 && d.moveCount <= 1000 &&
+        d.whiteTimeMillis is int && d.whiteTimeMillis >= 0 && d.whiteTimeMillis <= 7200000 &&
+        d.blackTimeMillis is int && d.blackTimeMillis >= 0 && d.blackTimeMillis <= 7200000 &&
+        d.drawOfferBy is string && d.drawOfferBy.size() <= 128 &&
+        d.createdAt is timestamp && d.createdAt <= request.time &&
+        d.updatedAt is timestamp && d.updatedAt <= request.time;
+    }
+
+    function isValidWaitingUpdate(d, e, changed, uid) {
+      return (
+        // Join room
+        (!('guestId' in e) &&
+          uid != e.hostId &&
+          d.status == 'ACTIVE' &&
+          d.guestId == uid &&
+          'guestName' in d &&
+          d.participantIds.size() == 2 &&
+          d.participantIds.hasAll([e.hostId, uid]) &&
+          (
+            (e.hostSide == 'WHITE' && d.whitePlayerId == e.hostId && d.blackPlayerId == uid) ||
+            (e.hostSide == 'BLACK' && d.blackPlayerId == e.hostId && d.whitePlayerId == uid)
+          ) &&
+          changed.hasOnly([
+            'guestId', 'guestName', 'whitePlayerId', 'blackPlayerId',
+            'participantIds', 'status', 'updatedAt'
+          ])) ||
+        // Cancel waiting room (host only)
+        (uid == e.hostId &&
+          d.status == 'CANCELLED' &&
+          changed.hasOnly(['status', 'updatedAt']))
+      );
+    }
+
+    function isValidActiveUpdate(d, e, changed, uid) {
+      return (uid in e.participantIds) && (
+        // Make move (turn player only)
+        (((e.turn == 'WHITE' && uid == e.whitePlayerId) ||
+          (e.turn == 'BLACK' && uid == e.blackPlayerId)) &&
+          d.moveCount == e.moveCount + 1 &&
+          d.turn != e.turn &&
+          d.drawOfferBy == '' &&
+          ((d.status == 'ACTIVE' && d.endReason == 'NONE') ||
+            (d.status in ['WHITE_WINS', 'BLACK_WINS'] && d.endReason == 'CHECKMATE') ||
+            (d.status == 'DRAW' && d.endReason in [
+              'STALEMATE', 'INSUFFICIENT_MATERIAL', 'FIFTY_MOVE_RULE', 'THREEFOLD_REPETITION'
+            ])) &&
+          changed.hasOnly([
+            'fen', 'movesUci', 'lastMoveUci', 'turn', 'moveCount',
+            'whiteTimeMillis', 'blackTimeMillis', 'status', 'endReason',
+            'drawOfferBy', 'updatedAt'
+          ])) ||
+        // Offer draw
+        (e.drawOfferBy == '' &&
+          d.drawOfferBy == uid &&
+          changed.hasOnly(['drawOfferBy', 'updatedAt'])) ||
+        // Accept draw (other participant only)
+        (e.drawOfferBy != '' &&
+          e.drawOfferBy != uid &&
+          d.drawOfferBy == '' &&
+          d.status == 'DRAW' &&
+          d.endReason == 'AGREED_DRAW' &&
+          changed.hasOnly(['status', 'endReason', 'drawOfferBy', 'updatedAt'])) ||
+        // Decline/clear draw offer
+        (e.drawOfferBy != '' &&
+          d.drawOfferBy == '' &&
+          changed.hasOnly(['drawOfferBy', 'updatedAt'])) ||
+        // Resign
+        (d.drawOfferBy == '' &&
+          d.endReason == 'RESIGNATION' &&
+          ((uid == e.whitePlayerId && d.status == 'BLACK_WINS') ||
+            (uid == e.blackPlayerId && d.status == 'WHITE_WINS')) &&
+          changed.hasOnly(['status', 'endReason', 'drawOfferBy', 'updatedAt'])) ||
+        // Claim opponent timeout
+        (e.timeControl != 'UNLIMITED' &&
+          d.drawOfferBy == '' &&
+          d.endReason == 'TIMEOUT' &&
+          ((e.turn == 'WHITE' && uid == e.blackPlayerId && d.status == 'BLACK_WINS' && d.whiteTimeMillis == 0) ||
+            (e.turn == 'BLACK' && uid == e.whitePlayerId && d.status == 'WHITE_WINS' && d.blackTimeMillis == 0)) &&
+          changed.hasOnly([
+            'status', 'endReason', 'whiteTimeMillis', 'blackTimeMillis', 'drawOfferBy', 'updatedAt'
+          ]))
+      );
+    }
+
+    function isAllowedTransition(d, e) {
+      let changed = d.diff(e).affectedKeys();
+      let uid = request.auth.uid;
+      return (e.status == 'WAITING' && isValidWaitingUpdate(d, e, changed, uid)) ||
+        (e.status == 'ACTIVE' && isValidActiveUpdate(d, e, changed, uid));
+    }
+
+    match /online_matches/{roomCode} {
+      allow get: if isSignedIn() &&
+        isValidRoomCode(roomCode) &&
+        ((request.auth.uid in resource.data.participantIds) || resource.data.status == 'WAITING');
+
+      allow list: if isSignedIn() && (
+        (request.auth.uid in resource.data.participantIds) ||
+        (resource.data.status == 'WAITING' && resource.data.publicRoom == true)
+      );
+
+      allow create: if isSignedIn() &&
+        isValidRoomCode(roomCode) &&
+        isValidOnlineMatch(request.resource.data) &&
+        request.resource.data.keys().hasAll([
+          'hostId', 'hostName', 'hostSide', 'timeControl', 'publicRoom',
+          'participantIds', 'status', 'endReason', 'fen', 'movesUci',
+          'lastMoveUci', 'turn', 'moveCount', 'whiteTimeMillis',
+          'blackTimeMillis', 'drawOfferBy', 'createdAt', 'updatedAt'
+        ]) &&
+        request.resource.data.keys().hasOnly([
+          'hostId', 'hostName', 'whitePlayerId', 'blackPlayerId',
+          'hostSide', 'timeControl', 'publicRoom', 'participantIds',
+          'status', 'endReason', 'fen', 'movesUci', 'lastMoveUci',
+          'turn', 'moveCount', 'whiteTimeMillis', 'blackTimeMillis',
+          'drawOfferBy', 'createdAt', 'updatedAt'
+        ]) &&
+        request.resource.data.hostId == request.auth.uid &&
+        request.resource.data.participantIds.size() == 1 &&
+        request.resource.data.participantIds[0] == request.auth.uid &&
+        request.resource.data.status == 'WAITING' &&
+        request.resource.data.endReason == 'NONE' &&
+        request.resource.data.turn == 'WHITE' &&
+        request.resource.data.moveCount == 0 &&
+        request.resource.data.movesUci == '' &&
+        request.resource.data.lastMoveUci == '' &&
+        request.resource.data.drawOfferBy == '' &&
+        (
+          (request.resource.data.hostSide == 'WHITE' &&
+            request.resource.data.whitePlayerId == request.auth.uid &&
+            !('blackPlayerId' in request.resource.data)) ||
+          (request.resource.data.hostSide == 'BLACK' &&
+            request.resource.data.blackPlayerId == request.auth.uid &&
+            !('whitePlayerId' in request.resource.data))
+        );
+
+      allow update: if isSignedIn() &&
+        isValidRoomCode(roomCode) &&
+        (resource.data.status == 'WAITING' || resource.data.status == 'ACTIVE') &&
+        isValidOnlineMatch(request.resource.data) &&
+        request.resource.data.hostId == resource.data.hostId &&
+        request.resource.data.hostSide == resource.data.hostSide &&
+        request.resource.data.timeControl == resource.data.timeControl &&
+        request.resource.data.publicRoom == resource.data.publicRoom &&
+        request.resource.data.createdAt == resource.data.createdAt &&
+        isAllowedTransition(request.resource.data, resource.data);
+
+      allow delete: if isSignedIn() &&
+        isValidRoomCode(roomCode) &&
+        request.auth.uid == resource.data.hostId &&
+        resource.data.status in ['WAITING', 'CANCELLED'];
+    }
+  }
+}

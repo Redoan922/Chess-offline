@@ -4,6 +4,10 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -16,7 +20,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -44,20 +47,37 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.ui.components.FloatingGoldMotes
 import com.example.ui.theme.BodyFontFamily
 import com.example.ui.theme.EmeraldDeep
 import com.example.ui.theme.EmeraldEdge
 import com.example.ui.theme.EmeraldGlow
+import com.example.ui.theme.GoldBright
+import com.example.ui.theme.GoldDeep
+import com.example.ui.theme.GoldRich
+import com.example.ui.theme.MahoganyDark
+import com.example.ui.theme.MahoganyLight
+import com.example.ui.theme.MahoganyMid
 import kotlinx.coroutines.delay
 
 private enum class SplashStage {
   ROYAL_GAMES_LOGO,
   LOADING_BAR,
 }
+
+private val CHESS_TIPS = listOf(
+  "Control the center squares early.",
+  "Castle soon to shield your king.",
+  "Knights thrive on protected outposts.",
+  "Every move should improve a piece.",
+  "Look for checks, captures, and threats.",
+)
 
 @Composable
 fun SplashScreen(
@@ -92,7 +112,7 @@ fun SplashScreen(
     AnimatedContent(
       targetState = stage,
       transitionSpec = {
-        fadeIn(tween(420)) togetherWith fadeOut(tween(420))
+        fadeIn(tween(450)) togetherWith fadeOut(tween(450))
       },
       label = "splash_stage",
     ) { current ->
@@ -114,13 +134,18 @@ fun SplashScreen(
 @Composable
 private fun RoyalGamesLogoStage() {
   val alpha = remember { Animatable(0f) }
-  val scale = remember { Animatable(0.92f) }
+  val scale = remember { Animatable(0.90f) }
+  val shimmer = remember { Animatable(-0.4f) }
 
   LaunchedEffect(Unit) {
     alpha.animateTo(1f, tween(durationMillis = 520, easing = FastOutSlowInEasing))
   }
   LaunchedEffect(Unit) {
-    scale.animateTo(1f, tween(durationMillis = 900, easing = FastOutSlowInEasing))
+    scale.animateTo(1f, tween(durationMillis = 1000, easing = FastOutSlowInEasing))
+  }
+  LaunchedEffect(Unit) {
+    delay(280L)
+    shimmer.animateTo(1.4f, tween(durationMillis = 850, easing = FastOutSlowInEasing))
   }
 
   Box(
@@ -129,6 +154,21 @@ private fun RoyalGamesLogoStage() {
       .background(Color.Black),
     contentAlignment = Alignment.Center,
   ) {
+    // Subtle deep emerald aura behind the silver RG crest
+    Box(
+      modifier = Modifier
+        .fillMaxSize()
+        .background(
+          brush = Brush.radialGradient(
+            colors = listOf(
+              EmeraldGlow.copy(alpha = 0.16f),
+              Color.Transparent,
+            ),
+            radius = 520f,
+          ),
+        ),
+    )
+
     Image(
       painter = painterResource(id = R.drawable.img_royal_games_logo),
       contentDescription = "Royal Games Logo",
@@ -136,7 +176,22 @@ private fun RoyalGamesLogoStage() {
       modifier = Modifier
         .fillMaxWidth(0.76f)
         .scale(scale.value)
-        .alpha(alpha.value),
+        .alpha(alpha.value)
+        .drawWithContent {
+          drawContent()
+          val x = shimmer.value * size.width
+          drawRect(
+            brush = Brush.linearGradient(
+              colors = listOf(
+                Color.Transparent,
+                GoldBright.copy(alpha = 0.28f),
+                Color.Transparent,
+              ),
+              start = Offset(x - size.width * 0.22f, 0f),
+              end = Offset(x + size.width * 0.22f, size.height),
+            ),
+          )
+        },
     )
   }
 }
@@ -145,14 +200,24 @@ private fun RoyalGamesLogoStage() {
 private fun EmeraldLoadingStage(
   onComplete: () -> Unit,
 ) {
-  val progress = remember { Animatable(0.06f) }
+  val progress = remember { Animatable(0.05f) }
+  val tip = remember { CHESS_TIPS.random() }
+  val pulse = rememberInfiniteTransition(label = "loading_pulse")
+  val glowAlpha by pulse.animateFloat(
+    initialValue = 0.45f,
+    targetValue = 0.78f,
+    animationSpec = infiniteRepeatable(
+      animation = tween(1600, easing = FastOutSlowInEasing),
+      repeatMode = RepeatMode.Reverse,
+    ),
+    label = "glow_alpha",
+  )
 
   LaunchedEffect(Unit) {
-    // Staged pacing feels like a real game asset loader
-    progress.animateTo(0.38f, tween(durationMillis = 550, easing = FastOutSlowInEasing))
-    progress.animateTo(0.76f, tween(durationMillis = 720, easing = LinearEasing))
+    progress.animateTo(0.36f, tween(durationMillis = 520, easing = FastOutSlowInEasing))
+    progress.animateTo(0.78f, tween(durationMillis = 760, easing = LinearEasing))
     progress.animateTo(1f, tween(durationMillis = 520, easing = FastOutSlowInEasing))
-    delay(180L)
+    delay(200L)
     onComplete()
   }
 
@@ -161,32 +226,28 @@ private fun EmeraldLoadingStage(
       .fillMaxSize()
       .background(
         brush = Brush.verticalGradient(
-          colors = listOf(
-            EmeraldEdge,
-            EmeraldDeep,
-            EmeraldEdge,
-          ),
+          colors = listOf(EmeraldEdge, EmeraldDeep, EmeraldEdge),
         ),
       ),
   ) {
-    // Ambient emerald spotlight glow matching the hero artwork
+    // Breathing emerald spotlight
     Box(
       modifier = Modifier
         .fillMaxSize()
         .background(
           brush = Brush.radialGradient(
             colors = listOf(
-              EmeraldGlow.copy(alpha = 0.65f),
-              EmeraldDeep.copy(alpha = 0.25f),
+              EmeraldGlow.copy(alpha = glowAlpha),
+              EmeraldDeep.copy(alpha = 0.30f),
               Color.Transparent,
             ),
-            center = Offset(540f, 1050f),
-            radius = 900f,
+            center = Offset(540f, 1020f),
+            radius = 920f,
           ),
         ),
     )
 
-    // Cropped King & Queen hero art blended seamlessly at the bottom seam
+    // Hero King & Queen artwork seamlessly blended at bottom
     Image(
       painter = painterResource(id = R.drawable.img_loading_hero),
       contentDescription = "King and Queen pieces",
@@ -194,89 +255,102 @@ private fun EmeraldLoadingStage(
       alignment = Alignment.TopCenter,
       modifier = Modifier
         .fillMaxWidth()
-        .fillMaxHeight(0.68f)
+        .fillMaxHeight(0.69f)
         .align(Alignment.TopCenter)
         .drawWithContent {
           drawContent()
-          // Smooth bottom fade into emerald background so there's zero hard edge
           drawRect(
             brush = Brush.verticalGradient(
               colors = listOf(
                 Color.Transparent,
                 Color.Transparent,
-                EmeraldDeep.copy(alpha = 0.7f),
+                EmeraldDeep.copy(alpha = 0.72f),
                 EmeraldEdge,
               ),
-              startY = size.height * 0.68f,
+              startY = size.height * 0.66f,
               endY = size.height,
             ),
           )
         },
     )
 
-    // LOADING... text & glossy beveled green progress bar
+    // Drifting golden dust motes
+    FloatingGoldMotes(modifier = Modifier.fillMaxSize(), count = 24)
+
+    // Bottom loading block
     Column(
       modifier = Modifier
         .align(Alignment.BottomCenter)
         .navigationBarsPadding()
         .fillMaxWidth()
         .widthIn(max = 420.dp)
-        .padding(horizontal = 36.dp)
-        .padding(bottom = 110.dp),
+        .padding(horizontal = 34.dp)
+        .padding(bottom = 92.dp),
       horizontalAlignment = Alignment.CenterHorizontally,
-      verticalArrangement = Arrangement.spacedBy(16.dp),
+      verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+      val percent = (progress.value * 100).toInt().coerceIn(0, 100)
       Text(
-        text = "LOADING...",
+        text = "LOADING… $percent%",
         fontFamily = BodyFontFamily,
         fontWeight = FontWeight.ExtraBold,
-        fontSize = 20.sp,
-        letterSpacing = 1.6.sp,
-        color = Color.White,
+        fontSize = 18.sp,
+        letterSpacing = 1.8.sp,
+        color = GoldBright,
       )
 
-      GlossyWoodProgressBar(
+      BeveledGoldProgressBar(
         progress = progress.value,
         modifier = Modifier
           .fillMaxWidth()
           .height(22.dp),
       )
 
-      Spacer(modifier = Modifier.height(4.dp))
+      Text(
+        text = "“$tip”",
+        fontFamily = BodyFontFamily,
+        fontStyle = FontStyle.Italic,
+        fontSize = 13.sp,
+        color = Color(0xFFBBDAD6),
+        textAlign = TextAlign.Center,
+        modifier = Modifier.padding(top = 6.dp),
+      )
     }
   }
 }
 
 @Composable
-private fun GlossyWoodProgressBar(
+private fun BeveledGoldProgressBar(
   progress: Float,
   modifier: Modifier = Modifier,
 ) {
   val clamped = progress.coerceIn(0f, 1f)
-  val outerShape = RoundedCornerShape(50)
-  val innerShape = RoundedCornerShape(50)
+  val pill = RoundedCornerShape(50)
+  val shimmerTransition = rememberInfiniteTransition(label = "bar_shimmer")
+  val sheenOffset by shimmerTransition.animateFloat(
+    initialValue = -0.3f,
+    targetValue = 1.3f,
+    animationSpec = infiniteRepeatable(
+      animation = tween(1300, easing = LinearEasing),
+      repeatMode = RepeatMode.Restart,
+    ),
+    label = "bar_sheen",
+  )
 
   Box(
     modifier = modifier
-      .clip(outerShape)
+      .clip(pill)
       .background(
         brush = Brush.verticalGradient(
-          colors = listOf(
-            Color(0xFF3A1604),
-            Color(0xFF5A2609),
-            Color(0xFF2D1002),
-          ),
+          colors = listOf(MahoganyDark, MahoganyMid, MahoganyDark),
         ),
       )
       .border(
         width = 2.dp,
         brush = Brush.verticalGradient(
-          colors = listOf(
-            Color(0xFF8C451A),
-            Color(0xFF3D1905),
-          ),
+          colors = listOf(GoldRich.copy(alpha = 0.85f), MahoganyLight, MahoganyDark),
         ),
-        shape = outerShape,
+        shape = pill,
       )
       .padding(3.dp),
   ) {
@@ -285,25 +359,35 @@ private fun GlossyWoodProgressBar(
         modifier = Modifier
           .fillMaxHeight()
           .fillMaxWidth(clamped)
-          .clip(innerShape)
+          .clip(pill)
           .background(
             brush = Brush.verticalGradient(
-              colors = listOf(
-                Color(0xFF86FF4D),
-                Color(0xFF31D618),
-                Color(0xFF15940A),
-              ),
+              colors = listOf(GoldBright, GoldRich, GoldDeep),
             ),
-          ),
+          )
+          .drawWithContent {
+            drawContent()
+            val x = sheenOffset * size.width
+            drawRect(
+              brush = Brush.linearGradient(
+                colors = listOf(
+                  Color.Transparent,
+                  Color.White.copy(alpha = 0.55f),
+                  Color.Transparent,
+                ),
+                start = Offset(x - 36f, 0f),
+                end = Offset(x + 36f, size.height),
+              ),
+            )
+          },
       ) {
-        // Glossy top highlight strip
         Box(
           modifier = Modifier
             .fillMaxWidth()
-            .fillMaxHeight(0.42f)
+            .fillMaxHeight(0.38f)
             .padding(horizontal = 4.dp, vertical = 1.dp)
-            .clip(innerShape)
-            .background(Color.White.copy(alpha = 0.34f)),
+            .clip(pill)
+            .background(Color.White.copy(alpha = 0.36f)),
         )
       }
     }
