@@ -103,6 +103,12 @@ class OnlineViewModel(
   private val _lobbyError = MutableStateFlow<String?>(null)
   val lobbyError: StateFlow<String?> = _lobbyError.asStateFlow()
 
+  private val _lobbyNotice = MutableStateFlow<String?>(null)
+  val lobbyNotice: StateFlow<String?> = _lobbyNotice.asStateFlow()
+
+  private val _cancellingRoomCode = MutableStateFlow<String?>(null)
+  val cancellingRoomCode: StateFlow<String?> = _cancellingRoomCode.asStateFlow()
+
   private val _gameState = MutableStateFlow(OnlineGameUiState())
   val gameState: StateFlow<OnlineGameUiState> = _gameState.asStateFlow()
 
@@ -126,6 +132,10 @@ class OnlineViewModel(
     _lobbyError.value = null
   }
 
+  fun clearLobbyNotice() {
+    _lobbyNotice.value = null
+  }
+
   fun clearGameError() {
     _gameState.update { it.copy(errorMessage = null) }
   }
@@ -134,11 +144,14 @@ class OnlineViewModel(
     if (_lobbyBusy.value) return
     _lobbyBusy.value = true
     _lobbyError.value = null
+    _lobbyNotice.value = null
     viewModelScope.launch {
       val result = repository.createRoom(currentUserName, _createConfig.value)
       _lobbyBusy.value = false
       result.fold(
-        onSuccess = { code -> openMatch(code) },
+        onSuccess = { code ->
+          _lobbyNotice.value = "Room $code created. Share the code or wait for a player to join, then tap PLAY."
+        },
         onFailure = { e -> _lobbyError.value = friendlyFirestoreMessage(e) },
       )
     }
@@ -199,17 +212,39 @@ class OnlineViewModel(
     _gameState.value = OnlineGameUiState()
   }
 
-  fun cancelWaitingRoom() {
-    val code = _activeRoomCode.value ?: return
+  fun cancelWaitingRoom(roomCode: String? = null) {
+    val code = roomCode ?: _activeRoomCode.value ?: return
+    if (_cancellingRoomCode.value == code) return
+    _cancellingRoomCode.value = code
+    _lobbyError.value = null
     viewModelScope.launch {
-      repository.cancelAndDeleteRoom(code).fold(
-        onSuccess = { leaveMatchView() },
-        onFailure = { e -> _gameState.update { it.copy(errorMessage = friendlyFirestoreMessage(e)) } },
+      val result = repository.cancelAndDeleteRoom(code)
+      _cancellingRoomCode.value = null
+      result.fold(
+        onSuccess = {
+          if (_activeRoomCode.value == code) {
+            leaveMatchView()
+          }
+          _lobbyNotice.value = "Room $code cancelled."
+        },
+        onFailure = { e ->
+          val msg = friendlyFirestoreMessage(e)
+          if (_activeRoomCode.value == code) {
+            _gameState.update { it.copy(errorMessage = msg) }
+          } else {
+            _lobbyError.value = msg
+          }
+        },
       )
     }
   }
 
   private fun applyRemoteMatch(match: OnlineMatch) {
+    if (match.matchStatus == OnlineMatchStatus.CANCELLED) {
+      leaveMatchView()
+      _lobbyNotice.value = "Room ${match.roomCode} was cancelled."
+      return
+    }
     val (states, records) = ChessViewModel.replayFromUci(match.movesUci)
     val board = states.last()
     val lastRec = records.lastOrNull()

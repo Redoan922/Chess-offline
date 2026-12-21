@@ -1,5 +1,9 @@
 package com.example.ui.screens
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -9,6 +13,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -26,15 +31,19 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Public
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -51,6 +60,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -84,16 +94,22 @@ fun OnlineLobbyScreen(
   publicLobbyState: UiState<List<OnlineMatch>>,
   isBusy: Boolean,
   errorMessage: String?,
+  noticeMessage: String?,
+  cancellingRoomCode: String?,
   onUpdateCreateConfig: ((OnlineRoomCreateConfig) -> OnlineRoomCreateConfig) -> Unit,
   onCreateRoom: () -> Unit,
   onJoinRoom: (String) -> Unit,
   onOpenMatch: (String) -> Unit,
+  onCancelRoom: (String) -> Unit,
   onSignOut: () -> Unit,
   onDismissError: () -> Unit,
+  onDismissNotice: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
   var codeInput by remember { mutableStateOf("") }
   val scrollState = rememberScrollState()
+  val hasActiveMatches = (myMatchesState as? UiState.Success)?.data
+    ?.any { it.matchStatus != OnlineMatchStatus.CANCELLED } == true
 
   RoyalEmeraldBackdrop(
     modifier = modifier,
@@ -144,6 +160,24 @@ fun OnlineLobbyScreen(
           }
         }
 
+        // Notice banner (e.g. room created / cancelled)
+        noticeMessage?.let { msg ->
+          Surface(
+            onClick = onDismissNotice,
+            shape = RoundedCornerShape(14.dp),
+            color = WinGreen.copy(alpha = 0.16f),
+            border = BorderStroke(1.dp, WinGreen.copy(alpha = 0.6f)),
+            modifier = Modifier.fillMaxWidth(),
+          ) {
+            Text(
+              text = msg,
+              style = MaterialTheme.typography.bodySmall,
+              color = Color(0xFFD6FFE9),
+              modifier = Modifier.padding(12.dp),
+            )
+          }
+        }
+
         // Error banner
         errorMessage?.let { msg ->
           Surface(
@@ -160,6 +194,17 @@ fun OnlineLobbyScreen(
               modifier = Modifier.padding(12.dp),
             )
           }
+        }
+
+        // Show Your Matches right at the top whenever a waiting/active room exists
+        if (hasActiveMatches) {
+          MyMatchesSection(
+            userId = userId,
+            myMatchesState = myMatchesState,
+            cancellingRoomCode = cancellingRoomCode,
+            onOpenMatch = onOpenMatch,
+            onCancelRoom = onCancelRoom,
+          )
         }
 
         // Join by Room Code Card
@@ -368,27 +413,14 @@ fun OnlineLobbyScreen(
           }
         }
 
-        // My Active / Waiting Matches
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-          LobbyLabel("Your Matches")
-          when (myMatchesState) {
-            is UiState.Loading -> LoadingRow("Loading your matches…")
-            is UiState.Error -> ErrorRow(myMatchesState.message)
-            is UiState.Success -> {
-              val active = myMatchesState.data.filter { it.matchStatus != OnlineMatchStatus.CANCELLED }
-              if (active.isEmpty()) {
-                EmptyRow("No online matches yet. Create a room or join one below.")
-              } else {
-                active.take(10).forEach { match ->
-                  MyMatchCard(
-                    match = match,
-                    userId = userId,
-                    onClick = { onOpenMatch(match.roomCode) },
-                  )
-                }
-              }
-            }
-          }
+        if (!hasActiveMatches) {
+          MyMatchesSection(
+            userId = userId,
+            myMatchesState = myMatchesState,
+            cancellingRoomCode = cancellingRoomCode,
+            onOpenMatch = onOpenMatch,
+            onCancelRoom = onCancelRoom,
+          )
         }
 
         // Public Waiting Lobby
@@ -420,76 +452,211 @@ fun OnlineLobbyScreen(
 }
 
 @Composable
+private fun MyMatchesSection(
+  userId: String,
+  myMatchesState: UiState<List<OnlineMatch>>,
+  cancellingRoomCode: String?,
+  onOpenMatch: (String) -> Unit,
+  onCancelRoom: (String) -> Unit,
+) {
+  Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    LobbyLabel("Your Matches")
+    when (myMatchesState) {
+      is UiState.Loading -> LoadingRow("Loading your matches…")
+      is UiState.Error -> ErrorRow(myMatchesState.message)
+      is UiState.Success -> {
+        val active = myMatchesState.data.filter { it.matchStatus != OnlineMatchStatus.CANCELLED }
+        if (active.isEmpty()) {
+          EmptyRow("No online matches yet. Create a room or join one below.")
+        } else {
+          active.take(10).forEach { match ->
+            MyMatchCard(
+              match = match,
+              userId = userId,
+              isCancelling = cancellingRoomCode == match.roomCode,
+              onPlay = { onOpenMatch(match.roomCode) },
+              onCancel = { onCancelRoom(match.roomCode) },
+            )
+          }
+        }
+      }
+    }
+  }
+}
+
+@Composable
 private fun MyMatchCard(
   match: OnlineMatch,
   userId: String,
-  onClick: () -> Unit,
+  isCancelling: Boolean,
+  onPlay: () -> Unit,
+  onCancel: () -> Unit,
 ) {
-  val statusLabel = when (match.matchStatus) {
-    OnlineMatchStatus.WAITING -> "Waiting · ${match.roomCode}"
-    OnlineMatchStatus.ACTIVE -> if (match.parsedTurn == match.myColor(userId)) "Your turn" else "Opponent's turn"
-    OnlineMatchStatus.WHITE_WINS -> if (match.myColor(userId) == PieceColor.WHITE) "You won" else "You lost"
-    OnlineMatchStatus.BLACK_WINS -> if (match.myColor(userId) == PieceColor.BLACK) "You won" else "You lost"
-    OnlineMatchStatus.DRAW -> "Draw"
-    OnlineMatchStatus.CANCELLED -> "Cancelled"
-  }
+  val context = LocalContext.current
+  var copied by remember(match.roomCode) { mutableStateOf(false) }
+  val isWaiting = match.matchStatus == OnlineMatchStatus.WAITING
+  val isReadyToStart = match.matchStatus == OnlineMatchStatus.ACTIVE && match.moveCount == 0L
+  val isMyTurn = match.matchStatus == OnlineMatchStatus.ACTIVE && match.parsedTurn == match.myColor(userId)
+
   val accent = when {
-    match.matchStatus == OnlineMatchStatus.ACTIVE && match.parsedTurn == match.myColor(userId) -> WinGreen
-    match.matchStatus == OnlineMatchStatus.WAITING -> GoldBright
+    isReadyToStart -> WinGreen
+    isMyTurn -> WinGreen
+    isWaiting -> GoldBright
     match.matchStatus.isTerminal -> Color(0xFF8FB5B2)
     else -> GoldRich
   }
 
+  val subtitle = when {
+    isWaiting -> "Waiting for player to join…"
+    isReadyToStart -> "Opponent joined! Tap PLAY to start"
+    match.matchStatus == OnlineMatchStatus.ACTIVE -> if (isMyTurn) "Your turn" else "Opponent's turn"
+    match.matchStatus == OnlineMatchStatus.WHITE_WINS -> if (match.myColor(userId) == PieceColor.WHITE) "You won" else "You lost"
+    match.matchStatus == OnlineMatchStatus.BLACK_WINS -> if (match.myColor(userId) == PieceColor.BLACK) "You won" else "You lost"
+    match.matchStatus == OnlineMatchStatus.DRAW -> "Draw"
+    else -> "Cancelled"
+  }
+
   Surface(
-    onClick = onClick,
-    shape = RoundedCornerShape(14.dp),
-    color = Color(0xFF0A2A31).copy(alpha = 0.92f),
-    border = BorderStroke(1.dp, accent.copy(alpha = 0.55f)),
+    shape = RoundedCornerShape(16.dp),
+    color = if (isReadyToStart) Color(0xFF0B3530).copy(alpha = 0.96f) else Color(0xFF0A2A31).copy(alpha = 0.94f),
+    border = BorderStroke(if (isReadyToStart || isWaiting) 1.4.dp else 1.dp, accent.copy(alpha = 0.65f)),
     modifier = Modifier
       .fillMaxWidth()
+      .then(if (!isWaiting) Modifier.clickable(onClick = onPlay) else Modifier)
       .testTag("my_match_${match.roomCode}"),
   ) {
-    Row(
+    Column(
       modifier = Modifier
         .fillMaxWidth()
         .padding(14.dp),
-      verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.SpaceBetween,
+      verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
       Row(
+        modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = Modifier.weight(1f),
+        horizontalArrangement = Arrangement.SpaceBetween,
       ) {
-        ChessPieceIcon(piece = Piece(PieceType.KING, match.myColor(userId)), size = 28.dp)
-        Column {
-          Text(
-            text = match.opponentName(userId),
-            style = MaterialTheme.typography.titleSmall,
-            color = Color.White,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-          )
-          Text(
-            text = "${match.parsedTimeControl.label} · ${match.roomCode}",
-            fontFamily = MonoFontFamily,
-            style = MaterialTheme.typography.bodySmall,
-            color = Color(0xFF9AC0BD),
-          )
+        Row(
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(12.dp),
+          modifier = Modifier.weight(1f),
+        ) {
+          ChessPieceIcon(piece = Piece(PieceType.KING, match.myColor(userId)), size = 30.dp)
+          Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+              text = if (isWaiting) "Room ${match.roomCode}" else match.opponentName(userId),
+              style = MaterialTheme.typography.titleSmall,
+              fontFamily = if (isWaiting) MonoFontFamily else null,
+              color = if (isWaiting) GoldBright else Color.White,
+              fontWeight = FontWeight.Bold,
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+              text = subtitle,
+              style = MaterialTheme.typography.bodySmall,
+              color = if (isReadyToStart || isMyTurn) WinGreen else Color(0xFF9AC0BD),
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+              text = "${match.parsedTimeControl.label} · ${if (match.publicRoom) "Public" else "Private"} · ${match.roomCode}",
+              fontFamily = MonoFontFamily,
+              style = MaterialTheme.typography.labelSmall,
+              color = Color(0xFF83ABA8),
+            )
+          }
+        }
+
+        if (!isWaiting) {
+          Button(
+            onClick = onPlay,
+            shape = RoundedCornerShape(12.dp),
+            colors = ButtonDefaults.buttonColors(
+              containerColor = if (isReadyToStart || isMyTurn) GoldBright else Color(0xFF1A4B52),
+              contentColor = if (isReadyToStart || isMyTurn) Color(0xFF211403) else Color.White,
+            ),
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+            modifier = Modifier
+              .height(48.dp)
+              .testTag("play_match_${match.roomCode}"),
+          ) {
+            if (!match.matchStatus.isTerminal) {
+              Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+              Spacer(modifier = Modifier.width(4.dp))
+            }
+            Text(
+              text = if (match.matchStatus.isTerminal) "VIEW" else "PLAY",
+              fontWeight = FontWeight.ExtraBold,
+            )
+          }
         }
       }
-      Surface(
-        shape = RoundedCornerShape(8.dp),
-        color = accent.copy(alpha = 0.16f),
-        border = BorderStroke(1.dp, accent.copy(alpha = 0.5f)),
-      ) {
-        Text(
-          text = statusLabel,
-          style = MaterialTheme.typography.labelSmall,
-          color = accent,
-          fontWeight = FontWeight.Bold,
-          modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
-        )
+
+      if (isWaiting && match.hostId == userId) {
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+          OutlinedButton(
+            onClick = {
+              val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+              clipboard.setPrimaryClip(ClipData.newPlainText("Chess Room Code", match.roomCode))
+              copied = true
+            },
+            shape = RoundedCornerShape(10.dp),
+            border = BorderStroke(1.dp, GoldRich.copy(alpha = 0.7f)),
+            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+            modifier = Modifier
+              .weight(1f)
+              .height(48.dp),
+          ) {
+            Icon(Icons.Filled.ContentCopy, contentDescription = null, tint = GoldBright, modifier = Modifier.size(16.dp))
+            Spacer(modifier = Modifier.width(4.dp))
+            Text(if (copied) "Copied!" else "Copy", color = GoldBright, maxLines = 1)
+          }
+          OutlinedButton(
+            onClick = {
+              val share = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(
+                  Intent.EXTRA_TEXT,
+                  "Join my Chess match! Open Online Arena and enter room code: ${match.roomCode}",
+                )
+              }
+              context.startActivity(Intent.createChooser(share, "Share room code"))
+            },
+            shape = RoundedCornerShape(10.dp),
+            border = BorderStroke(1.dp, GoldRich.copy(alpha = 0.7f)),
+            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+            modifier = Modifier
+              .weight(1f)
+              .height(48.dp),
+          ) {
+            Icon(Icons.Filled.Share, contentDescription = null, tint = GoldBright, modifier = Modifier.size(16.dp))
+            Spacer(modifier = Modifier.width(4.dp))
+            Text("Share", color = GoldBright, maxLines = 1)
+          }
+          OutlinedButton(
+            onClick = onCancel,
+            enabled = !isCancelling,
+            shape = RoundedCornerShape(10.dp),
+            border = BorderStroke(1.dp, LossRed.copy(alpha = 0.65f)),
+            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+            modifier = Modifier
+              .weight(1f)
+              .height(48.dp)
+              .testTag("cancel_match_${match.roomCode}"),
+          ) {
+            if (isCancelling) {
+              CircularProgressIndicator(modifier = Modifier.size(16.dp), color = LossRed, strokeWidth = 2.dp)
+            } else {
+              Icon(Icons.Filled.Close, contentDescription = null, tint = LossRed, modifier = Modifier.size(16.dp))
+              Spacer(modifier = Modifier.width(4.dp))
+              Text("Cancel", color = LossRed, maxLines = 1)
+            }
+          }
+        }
       }
     }
   }

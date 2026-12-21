@@ -331,7 +331,7 @@ fun OnlineGameScreen(
           isActive = match?.matchStatus == OnlineMatchStatus.ACTIVE && match.parsedTurn == topColor,
         )
 
-        Box(
+        androidx.compose.foundation.layout.BoxWithConstraints(
           modifier = Modifier
             .weight(1f)
             .fillMaxWidth()
@@ -341,6 +341,7 @@ fun OnlineGameScreen(
           if (match == null) {
             CircularProgressIndicator(color = GoldBright)
           } else {
+            val boardSide = minOf(maxWidth, maxHeight)
             ChessBoard(
               boardState = state.boardState,
               palette = palette,
@@ -356,7 +357,7 @@ fun OnlineGameScreen(
               highlightLastMove = settings.highlightLastMove,
               onSquareTap = onSquareTap,
               onPieceDrag = onPieceDrag,
-              modifier = Modifier.fillMaxWidth(),
+              modifier = Modifier.size(boardSide),
             )
           }
         }

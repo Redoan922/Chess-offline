@@ -85,6 +85,8 @@ fun OnlineEntryPoint(
       val publicLobbyState by onlineVm.publicLobby.collectAsStateWithLifecycle()
       val isBusy by onlineVm.lobbyBusy.collectAsStateWithLifecycle()
       val lobbyError by onlineVm.lobbyError.collectAsStateWithLifecycle()
+      val lobbyNotice by onlineVm.lobbyNotice.collectAsStateWithLifecycle()
+      val cancellingRoomCode by onlineVm.cancellingRoomCode.collectAsStateWithLifecycle()
       val gameState by onlineVm.gameState.collectAsStateWithLifecycle()
 
       LaunchedEffect(activeRoomCode) {
@@ -116,15 +118,19 @@ fun OnlineEntryPoint(
             publicLobbyState = publicLobbyState,
             isBusy = isBusy,
             errorMessage = lobbyError,
+            noticeMessage = lobbyNotice,
+            cancellingRoomCode = cancellingRoomCode,
             onUpdateCreateConfig = { onlineVm.updateCreateConfig(it) },
             onCreateRoom = { onlineVm.createRoom() },
             onJoinRoom = { onlineVm.joinRoom(it) },
             onOpenMatch = { onlineVm.openMatch(it) },
+            onCancelRoom = { onlineVm.cancelWaitingRoom(it) },
             onSignOut = {
               onlineVm.leaveMatchView()
               signOutOnline(credentialManager, scope)
             },
             onDismissError = { onlineVm.clearLobbyError() },
+            onDismissNotice = { onlineVm.clearLobbyNotice() },
           )
         } else {
           OnlineGameScreen(
